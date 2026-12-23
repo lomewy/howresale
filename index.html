@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>HOWre</title>
 
+  <!-- Синхронное применение темы до первой отрисовки (исключает белую вспышку прелоадера) -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('howre_theme');
+        var theme = saved ? JSON.parse(saved) : null;
+        if (!theme && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.colorScheme) {
+          theme = window.Telegram.WebApp.colorScheme === 'light' ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+
   <!-- Official Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
@@ -34,6 +50,7 @@
       --text-muted: #6E6E7A;
       --accent-bg: #FFFFFF;
       --accent-text: #0B0B0D;
+      --brand-red: #E52521;
       --badge-dark-bg: rgba(11, 11, 13, 0.78);
       --badge-dark-text: #FFFFFF;
       --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.65);
@@ -53,6 +70,7 @@
       --text-muted: #8E8E99;
       --accent-bg: #111114;
       --accent-text: #FFFFFF;
+      --brand-red: #E52521;
       --badge-dark-bg: rgba(17, 17, 20, 0.78);
       --badge-dark-text: #FFFFFF;
       --shadow-sheet: 0 -12px 40px rgba(17, 17, 20, 0.18);
@@ -71,6 +89,108 @@
       color: var(--text-primary);
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================
+       FULLSCREEN PRELOADER (#appPreloader) — ВИДЕН С 0 МС
+       ========================================================= */
+    #appPreloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+      transition: opacity 0.35s ease, transform 0.35s ease, visibility 0.35s ease;
+    }
+
+    #appPreloader.hidden-fade {
+      opacity: 0;
+      transform: scale(1.02);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .preloader-brand {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .preloader-qmarks {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 18px;
+      height: 36px;
+    }
+
+    .preloader-qmark {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--brand-red);
+      display: inline-block;
+      animation: qmarkPulse 1.15s ease-in-out infinite;
+      user-select: none;
+    }
+
+    .preloader-qmark:nth-child(2) { animation-delay: 0.18s; }
+    .preloader-qmark:nth-child(3) { animation-delay: 0.36s; }
+
+    @keyframes qmarkPulse {
+      0%, 100% {
+        transform: translateY(0) scale(0.88);
+        opacity: 0.35;
+      }
+      45% {
+        transform: translateY(-6px) scale(1.12);
+        opacity: 1;
+      }
+    }
+
+    .preloader-track {
+      width: 156px;
+      height: 3px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      overflow: hidden;
+      margin-top: 20px;
+      position: relative;
+    }
+
+    .preloader-bar {
+      position: absolute;
+      top: 0;
+      left: -45%;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--brand-red), var(--text-primary));
+      animation: preloaderSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes preloaderSlide {
+      0% { left: -45%; }
+      100% { left: 100%; }
+    }
+
+    .preloader-caption {
+      margin-top: 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-secondary);
     }
 
     /* Mobile-first centered app frame */
@@ -195,7 +315,7 @@
       bottom: calc(20px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       transform: translateX(-50%) translateY(24px);
-      z-index: 100;
+      z-index: 10000;
       background: var(--accent-bg);
       color: var(--accent-text);
       padding: 10px 18px;
@@ -241,19 +361,36 @@
       border-color: var(--text-primary);
       background-color: var(--bg-elevated);
     }
-
-    /* Skeleton Loader Animation */
-    @keyframes skeletonPulse {
-      0%, 100% { opacity: 0.45; }
-      50% { opacity: 0.9; }
-    }
-    .skeleton-box {
-      background-color: var(--bg-elevated);
-      animation: skeletonPulse 1.35s ease-in-out infinite;
-    }
   </style>
 </head>
 <body>
+  <!-- =========================================================
+       ПОЛНОЭКРАННЫЙ ПРЕЛОАДЕР (ВИДЕН С 0 МС ДО ЗАГРУЗКИ КАТАЛОГА)
+       ========================================================= -->
+  <div id="appPreloader" role="status" aria-live="polite">
+    <div id="preloaderLoadingState" class="flex flex-col items-center text-center">
+      <div class="preloader-brand">HOWre</div>
+      <div class="preloader-qmarks" aria-hidden="true">
+        <span class="preloader-qmark">?</span>
+        <span class="preloader-qmark">?</span>
+        <span class="preloader-qmark">?</span>
+      </div>
+      <div class="preloader-track" aria-hidden="true">
+        <div class="preloader-bar"></div>
+      </div>
+      <p class="preloader-caption">Загружаем каталог...</p>
+    </div>
+
+    <div id="preloaderErrorState" class="hidden flex flex-col items-center text-center max-w-[290px]">
+      <div class="preloader-brand">HOWre</div>
+      <p class="mt-5 text-[15px] font-bold text-main">Не удалось загрузить каталог</p>
+      <p id="preloaderErrorMsg" class="mt-1.5 text-[12.5px] leading-snug text-sub">Проверьте подключение к интернету или ссылку Google Таблицы.</p>
+      <button id="btnPreloaderRetry" type="button" class="btn-accent mt-5 px-6 py-3 rounded-full text-[13px] font-bold">
+        Повторить загрузку
+      </button>
+    </div>
+  </div>
+
   <div class="app-shell" id="app">
     <!-- =========================================================
          STICKY HEADER (HOWre + Theme / Favorites / Cart)
@@ -302,8 +439,13 @@
       </div>
     </header>
 
+    <!-- Ненавязчивая плашка режима предпросмотра (только если SHEET_CSV_URL пустой) -->
+    <div id="previewModeBanner" class="hidden mx-4 mt-3 px-3.5 py-2 rounded-xl surface-elevated border border-[var(--border-strong)] text-[11.5px] text-sub text-center">
+      Режим предпросмотра · Вставьте ссылку Google Таблицы в <code class="text-main font-semibold">SHEET_CSV_URL</code>
+    </div>
+
     <!-- =========================================================
-         STATUS TABS (ТОЛЬКО "В наличии" и "Под заказ")
+         STATUS TABS (СТРОГО ДВЕ ВКЛАДКИ: "В наличии" и "Под заказ")
          ========================================================= -->
     <section class="px-4 pt-3">
       <div class="surface-card p-1 rounded-2xl grid grid-cols-2 gap-1" id="statusTabs">
@@ -481,25 +623,15 @@
        APPLICATION LOGIC
        ========================================================= -->
   <script>
-    /**
-     * =========================================================
-     * 1. КОНФИГУРАЦИЯ МАГАЗИНА HOWre И ТАРИФОВ ДОСТАВКИ
-     * =========================================================
-     * Подключение Google Таблицы:
-     * Колонки: id, title, brand, category, status, price, old_price, size, weight_g, measurements, description, images
-     * - status: in_stock или preorder
-     * - size: один размер (L или One Size) ИЛИ несколько через , / ; | (например: M, L или 41, 42, 43)
-     * - measurements: обычная строка ИЛИ замеры по размерам через | (например: M: Длина 68, грудь 60 | L: Длина 71, грудь 63)
-     * - images: прямые ссылки через |
-     * - weight_g: вес в граммах (если пустой — берётся вес по категории)
-     */
+    // Колонки: id, title, brand, category, status, price, old_price, size, weight_g, measurements, description, images
+    // (status: in_stock или preorder; size: один размер или несколько через запятую, например M, L; measurements: общие или по размерам "M: ... | L: ..."; images через |)
     const CONFIG = {
       SHOP_NAME: 'HOWre',
       ORIGIN_CITY: 'Тула',
       ORIGIN_COORDS: { lat: 54.1931, lon: 37.6173 },
       SELLER_TG: 'kurkumeee',              // Telegram @username продавца без @
-      SHEET_CSV_URL: '',                   // Ссылка на опубликованный CSV из Google Таблиц
-      CDEK_API_PROXY_URL: '',              // Опционально: URL вашего Cloudflare Worker / прокси для API СДЭК v2
+      SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSdjmtPzpY3u0tnEVNWlyDWw6m8HIEYOsOARhtWddMzlILeA9WujKAIx32dHiDHePAsyLy3cq-YVyYw/pub?gid=0&single=true&output=csv',                   // Ссылка на опубликованный CSV из Google Таблиц (output=csv)
+      PRELOADER_MIN_MS: 1600,              // Длительность экрана загрузки в мс (работает всегда, даже при быстром интернете)
 
       DEFAULT_WEIGHT_BY_CATEGORY: {
         'Сумки': 450,
@@ -509,36 +641,41 @@
       },
 
       SHIPPING_RATES: {
+        minValuationRub: 5000,             // Минимальная база оценки вещи (даже если заказ < 5 000 ₽)
+        minMarkupPct: 10,                  // Минимальное увеличение доставки: +10% (при оценке до 5 000 ₽)
+        maxMarkupPct: 15,                  // Верхняя планка увеличения: до +15% (при оценке от 15 000 ₽)
+        maxMarkupSubtotalRub: 15000,       // Сумма заказа, на которой надбавка достигает 15%
+        insuranceRate: 0.01,               // Обязательная страховка: 1% от max(subtotal, 5000)
         roadFactor: 1.22,                  // Коэффициент дорожного расстояния к прямой
         packagingBaseG: 150,               // Базовый вес коробки/пакета
         packagingExtraPerItemG: 50,        // +50 г упаковки за каждый дополнительный товар
         cdekCourierSurcharge: 280,         // Доплата за курьера СДЭК до двери
-        minValuationRub: 5000,             // Минимальная база оценки вещи (даже если заказ < 5 000 ₽)
-        minMarkupPct: 10,                  // Минимальное увеличение доставки: +10% (при оценке до 5 000 ₽)
-        maxMarkupPct: 15,                  // Верхняя планка увеличения: до +15% (при оценке от 15 000 ₽)
-        valuationStepTopRub: 15000,        // Сумма заказа, на которой надбавка достигает 15%
-        insuranceRate: 0.01,               // Обязательная страховка / оценочный сбор: 1% от базы оценки (мин. 50 ₽)
         cdekBoxes: [
-          { code: 'XS', label: 'XS (до 0.5 кг)', maxG: 500, base: 300 },
-          { code: 'S', label: 'S (до 2 кг)', maxG: 2000, base: 360 },
-          { code: 'M', label: 'M (до 5 кг)', maxG: 5000, base: 470 },
-          { code: 'L', label: 'L (до 12 кг)', maxG: 12000, base: 760 },
-          { code: 'XL', label: 'XL (до 18 кг)', maxG: Infinity, base: 1550 }
+          { code: 'XS', label: 'XS (до 0.5 кг)', maxG: 500, base: 310 },
+          { code: 'S',  label: 'S (до 2 кг)',    maxG: 2000, base: 390 },
+          { code: 'M',  label: 'M (до 5 кг)',    maxG: 5000, base: 520 },
+          { code: 'L',  label: 'L (до 12 кг)',   maxG: 12000, base: 820 },
+          { code: 'XL', label: 'XL (> 12 кг)',   maxG: Infinity, base: 1650 }
         ],
         zones: [
-          { id: 0, name: 'Тула и область', maxKm: 90, mult: 0.85, eta: '1 день', avitoMin: 190, avitoMax: 290 },
-          { id: 1, name: 'ЦФО (до 450 км)', maxKm: 450, mult: 1.00, eta: '1–2 дня', avitoMin: 280, avitoMax: 420 },
-          { id: 2, name: 'Европейская РФ (450–1200 км)', maxKm: 1200, mult: 1.20, eta: '2–3 дня', avitoMin: 350, avitoMax: 520 },
-          { id: 3, name: 'Юг и Урал (1200–2300 км)', maxKm: 2300, mult: 1.42, eta: '3–5 дней', avitoMin: 430, avitoMax: 650 },
-          { id: 4, name: 'Сибирь (2300–4200 км)', maxKm: 4200, mult: 1.68, eta: '5–8 дней', avitoMin: 540, avitoMax: 810 },
-          { id: 5, name: 'Дальний Восток / эксклав (>4200 км)', maxKm: Infinity, mult: 2.05, eta: '7–11 дней', avitoMin: 690, avitoMax: 1020 }
+          { id: 0, name: 'Тула и область (до 90 км)',         maxKm: 90,       mult: 0.85, eta: '1 день',   avitoMin: 190, avitoMax: 290 },
+          { id: 1, name: 'ЦФО (до 450 км)',                   maxKm: 450,      mult: 1.00, eta: '1–2 дня',  avitoMin: 290, avitoMax: 430 },
+          { id: 2, name: 'Европейская РФ (450–1200 км)',      maxKm: 1200,     mult: 1.20, eta: '2–3 дня',  avitoMin: 370, avitoMax: 540 },
+          { id: 3, name: 'Юг и Урал (1200–2300 км)',          maxKm: 2300,     mult: 1.42, eta: '3–5 дней', avitoMin: 440, avitoMax: 650 },
+          { id: 4, name: 'Сибирь (2300–4200 км)',             maxKm: 4200,     mult: 1.68, eta: '5–8 дней', avitoMin: 540, avitoMax: 810 },
+          { id: 5, name: 'Дальний Восток / эксклав (>4200 км)', maxKm: Infinity, mult: 2.05, eta: '7–11 дней', avitoMin: 690, avitoMax: 1050 }
         ]
       }
     };
 
+    // Массив товаров всегда инициализируется пустым (никаких демо-товаров при подключённой таблице)
+    let products = [];
+
+    const REAL_CACHE_KEY = 'howre_real_cache_v3';
+
     /**
      * =========================================================
-     * 2. БАЗА ГОРОДОВ РФ ДЛЯ РАСЧЁТА ДОСТАВКИ ИЗ ТУЛЫ
+     * БАЗА ГОРОДОВ РФ (~95 КРУПНЫХ ГОРОДОВ) ДЛЯ РАСЧЁТА ИЗ ТУЛЫ
      * =========================================================
      */
     const RUSSIAN_CITIES = [
@@ -638,17 +775,14 @@
       { name: 'Обнинск', region: 'Калужская обл.', lat: 55.0968, lon: 36.6101 },
       { name: 'Мытищи', region: 'Московская обл.', lat: 55.9105, lon: 37.7364 },
       { name: 'Королёв', region: 'Московская обл.', lat: 55.9222, lon: 37.8546 },
-      { name: 'Люберцы', region: 'Московская обл.', lat: 55.6772, lon: 37.8932 },
-      { name: 'Абакан', region: 'Хакасия', lat: 53.7211, lon: 91.4424 },
-      { name: 'Бийск', region: 'Алтайский край', lat: 52.5394, lon: 85.2139 },
-      { name: 'Пятигорск', region: 'Ставропольский край', lat: 44.0486, lon: 43.0594 }
+      { name: 'Люберцы', region: 'Московская обл.', lat: 55.6772, lon: 37.8932 }
     ];
 
     const QUICK_CITY_NAMES = ['Москва', 'Санкт-Петербург', 'Казань', 'Краснодар', 'Екатеринбург', 'Новосибирск'];
 
     /**
      * =========================================================
-     * 3. TELEGRAM WEBAPP SDK И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+     * TELEGRAM WEBAPP SDK И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
      * =========================================================
      */
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -656,13 +790,9 @@
     function haptic(type = 'light') {
       try {
         if (tg && tg.HapticFeedback) {
-          if (type === 'selection') {
-            tg.HapticFeedback.selectionChanged();
-          } else if (type === 'success' || type === 'warning' || type === 'error') {
-            tg.HapticFeedback.notificationOccurred(type);
-          } else {
-            tg.HapticFeedback.impactOccurred(type);
-          }
+          if (type === 'selection') tg.HapticFeedback.selectionChanged();
+          else if (type === 'success' || type === 'warning' || type === 'error') tg.HapticFeedback.notificationOccurred(type);
+          else tg.HapticFeedback.impactOccurred(type);
         }
       } catch (e) {}
     }
@@ -726,7 +856,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
     function copyTextFallback(text) {
@@ -747,9 +877,6 @@
       }
     }
 
-    /**
-     * Разбор строки размеров (поддержка разделителей , / ; |)
-     */
     function parseSizes(sizeStr) {
       const raw = String(sizeStr || '').trim();
       if (!raw) return ['One Size'];
@@ -761,19 +888,13 @@
       return unique.length ? unique : ['One Size'];
     }
 
-    /**
-     * Компактный бейдж размеров на карточке каталога
-     */
     function formatCardSizeBadge(sizes) {
       if (!sizes || sizes.length === 0) return 'One Size';
       if (sizes.length === 1) return sizes[0];
-      if (sizes.length <= 3) return sizes.join(' · ');
-      return `${sizes[0]}–${sizes[sizes.length - 1]} (${sizes.length})`;
+      if (sizes.length === 2) return `${sizes[0]} / ${sizes[1]}`;
+      return `${sizes[0]}–${sizes[sizes.length - 1]}`;
     }
 
-    /**
-     * Разбор замеров по размерам (если указано в формате "M: ... | L: ...")
-     */
     function getMeasurementDisplay(measurementsStr, selectedSize) {
       const raw = String(measurementsStr || '').trim();
       if (!raw) return { isPerSize: false, text: 'Уточняйте в чате' };
@@ -799,7 +920,37 @@
 
     /**
      * =========================================================
-     * 4. ДЕМО-КАТАЛОГ HOWre (мультиразмеры + одиночные размеры)
+     * УПРАВЛЕНИЕ ПОЛНОЭКРАННЫМ ПРЕЛОАДЕРОМ
+     * =========================================================
+     */
+    function showPreloaderLoading() {
+      const pre = document.getElementById('appPreloader');
+      document.getElementById('preloaderLoadingState').classList.remove('hidden');
+      document.getElementById('preloaderErrorState').classList.add('hidden');
+      pre.classList.remove('hidden-fade');
+    }
+
+    function showPreloaderError(message) {
+      const pre = document.getElementById('appPreloader');
+      document.getElementById('preloaderLoadingState').classList.add('hidden');
+      document.getElementById('preloaderErrorState').classList.remove('hidden');
+      if (message) {
+        document.getElementById('preloaderErrorMsg').textContent = message;
+      }
+      pre.classList.remove('hidden-fade');
+    }
+
+    function hidePreloader() {
+      const pre = document.getElementById('appPreloader');
+      if (!pre) return;
+      requestAnimationFrame(() => {
+        pre.classList.add('hidden-fade');
+      });
+    }
+
+    /**
+     * =========================================================
+     * ДЕМО-КАТАЛОГ (ИСПОЛЬЗУЕТСЯ ТОЛЬКО ЕСЛИ SHEET_CSV_URL ПУСТОЙ)
      * =========================================================
      */
     const DEMO_PRODUCTS = [
@@ -813,7 +964,7 @@
         old_price: 5600,
         size: 'M, L, XL',
         weight_g: 840,
-        measurements: 'M: Длина 68 см, грудь 61 см, рукав 60 см | L: Длина 71 см, грудь 64 см, рукав 62 см | XL: Длина 74 см, грудь 67 см, рукав 64 см',
+        measurements: 'M: Длина 68 см, грудь 61 см | L: Длина 71 см, грудь 64 см | XL: Длина 74 см, грудь 67 см',
         description: 'Плотный футер 420 г/м² с эффектом винтажной варки, двойной капюшон и металлическая двусторонняя молния.',
         images: [
           'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=800&q=80',
@@ -830,7 +981,7 @@
         old_price: 5190,
         size: 'S, M, L',
         weight_g: 780,
-        measurements: 'S: Талия 38 см, длина 103 см, выход 26 см | M: Талия 41 см, длина 106 см, выход 27 см | L: Талия 44 см, длина 109 см, выход 28 см',
+        measurements: 'S: Талия 38 см, длина 103 см | M: Талия 41 см, длина 106 см | L: Талия 44 см, длина 109 см',
         description: 'Плотный деним с лёгкой потёртостью и свободным мешковатым кроем. Идеально ложатся на массивные кроссовки.',
         images: [
           'https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=800&q=80',
@@ -848,7 +999,7 @@
         size: 'One Size',
         weight_g: 460,
         measurements: '33 × 24 × 10 см · Ремень до 125 см',
-        description: 'Плотный вываренный канвас с металлической фурнитурой и накладными карманами. Вмещает ноутбук 13", телефон и всё нужное на день.',
+        description: 'Плотный вываренный канвас с металлической фурнитурой и накладными карманами. Вмещает ноутбук 13".',
         images: [
           'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80',
           'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=800&q=80'
@@ -856,19 +1007,19 @@
       },
       {
         id: 'h4',
-        title: 'Лонгслив Y2K Vintage Washed',
-        brand: 'NOIR STUDIO',
-        category: 'Одежда',
+        title: 'Кроссовки Trail Runner Grey',
+        brand: 'TERRA TECH',
+        category: 'Обувь',
         status: 'in_stock',
-        price: 2690,
-        old_price: 3190,
-        size: 'M, L',
-        weight_g: 320,
-        measurements: 'M: Длина 70 см, грудь 58 см | L: Длина 73 см, грудь 61 см',
-        description: 'Плотный хлопок 260 г/м², свободная посадка, винтажный графитовый оттенок. Отлично смотрится в многослойных образах.',
+        price: 6800,
+        old_price: 7900,
+        size: '41, 42, 43',
+        weight_g: 1150,
+        measurements: '41: Стелька 26.0 см | 42: Стелька 27.0 см | 43: Стелька 27.8 см',
+        description: 'Технологичная сетка с замшевыми накладками, цепкий протектор, быстрая шнуровка.',
         images: [
-          'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80'
+          'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
+          'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=800&q=80'
         ]
       },
       {
@@ -884,29 +1035,11 @@
         measurements: 'Длина 112 см · Ширина 3.4 см',
         description: 'Плотная натуральная кожа, тяжёлая пряжка из матового сплава. Легко укорачивается под любую талию.',
         images: [
-          'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80'
+          'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=800&q=80'
         ]
       },
       {
         id: 'h6',
-        title: 'Кроссовки Trail Runner Grey',
-        brand: 'TERRA TECH',
-        category: 'Обувь',
-        status: 'in_stock',
-        price: 6800,
-        old_price: 7900,
-        size: '41, 42, 43',
-        weight_g: 1150,
-        measurements: '41: Стелька 26.0 см | 42: Стелька 27.0 см | 43: Стелька 27.8 см',
-        description: 'Технологичная сетка с замшевыми накладками, цепкий протектор, быстрая шнуровка. Отлично подходят на демисезон и сухое лето.',
-        images: [
-          'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=800&q=80'
-        ]
-      },
-      {
-        id: 'h7',
         title: 'Ветровка Gorpcore Ripstop',
         brand: 'APEX SHELL',
         category: 'Одежда',
@@ -916,34 +1049,17 @@
         size: 'M, L',
         weight_g: 580,
         measurements: 'M: Длина 70 см, грудь 60 см | L: Длина 73 см, грудь 63 см',
-        description: 'Лёгкий водоотталкивающий нейлон ripstop, утяжки по низу и на капюшоне, проклеенные молнии. Фотоотчёт перед отправкой.',
+        description: 'Лёгкий водоотталкивающий нейлон ripstop, утяжки по низу и на капюшоне, проклеенные молнии.',
         images: [
           'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=800&q=80',
           'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80'
-        ]
-      },
-      {
-        id: 'h8',
-        title: 'Кроссовки Retro Suede Low',
-        brand: 'COURT 88',
-        category: 'Обувь',
-        status: 'preorder',
-        price: 7200,
-        old_price: 0,
-        size: '40, 41, 42, 43',
-        weight_g: 1080,
-        measurements: '40: 25.5 см | 41: 26.0 см | 42: 27.0 см | 43: 27.8 см',
-        description: 'Натуральная замша, винтажная кремовая подошва. Перед отправкой присылаем детальные фото вашей пары.',
-        images: [
-          'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=800&q=80'
         ]
       }
     ].map(p => ({ ...p, sizes: parseSizes(p.size) }));
 
     /**
      * =========================================================
-     * 5. СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+     * СОСТОЯНИЕ ПРИЛОЖЕНИЯ
      * =========================================================
      */
     const CATEGORIES = ['Все', 'Одежда', 'Обувь', 'Сумки', 'Аксессуары'];
@@ -970,16 +1086,12 @@
     }
 
     const state = {
-      products: [],
-      isLoadingSheet: false,
-      sheetError: null,
-      hasInitialTabAutoSwitched: false,
       status: 'in_stock',
       category: 'Все',
       search: '',
       filters: { sizes: [], priceMin: '', priceMax: '', sort: 'default' },
       favorites: loadJSON('howre_favorites', []),
-      cart: normalizeStoredCart(loadJSON('howre_cart', [])), // [{ key, id, size, qty }]
+      cart: normalizeStoredCart(loadJSON('howre_cart', [])),
       activeProductId: null,
       activeSelectedSize: null,
       carouselIndex: 0,
@@ -998,7 +1110,7 @@
 
     /**
      * =========================================================
-     * 6. КАЛЬКУЛЯТОР ДОСТАВКИ ИЗ ТУЛЫ (СДЭК / АВИТО / САМОВЫВОЗ)
+     * КАЛЬКУЛЯТОР ДОСТАВКИ ИЗ ТУЛЫ (СДЭК / АВИТО / САМОВЫВОЗ)
      * =========================================================
      */
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -1020,33 +1132,27 @@
     function getCartItemsDetailed() {
       return state.cart
         .map(c => {
-          const p = state.products.find(x => x.id === c.id);
+          const p = products.find(x => x.id === c.id);
           return p ? { ...p, cartKey: c.key, selectedSize: c.size, qty: c.qty } : null;
         })
         .filter(Boolean);
     }
 
-    /**
-     * Подбор короба СДЭК «Посылочка» с учётом не только веса, но и реальных габаритов вещей
-     * (обувь и плотные худи/джинсы физически не помещаются в короб S 23×19×10 см)
-     */
     function selectCdekBox(items, totalWeightG, totalQty) {
       const boxes = CONFIG.SHIPPING_RATES.cdekBoxes;
       let minIdx = 0;
 
       const shoesCount = items.reduce((s, i) => s + (i.category === 'Обувь' ? i.qty : 0), 0);
+      const clothesCount = items.reduce((s, i) => s + (i.category === 'Одежда' ? i.qty : 0), 0);
       const heavyClothesCount = items.reduce((s, i) => s + (i.category === 'Одежда' && (i.weight_g || 0) >= 600 ? i.qty : 0), 0);
       const bagsCount = items.reduce((s, i) => s + (i.category === 'Сумки' ? i.qty : 0), 0);
-      const hasClothes = items.some(i => i.category === 'Одежда');
 
-      if (bagsCount >= 1 || hasClothes) {
-        minIdx = Math.max(minIdx, 1); // минимум S
-      }
+      if (bagsCount >= 1 || clothesCount >= 1) minIdx = Math.max(minIdx, 1); // минимум S
       if (shoesCount >= 1 || heavyClothesCount >= 1 || (totalQty >= 2 && (bagsCount + heavyClothesCount >= 1))) {
-        minIdx = Math.max(minIdx, 2); // минимум M (33×25×15 см — обувь, худи, джинсы)
+        minIdx = Math.max(minIdx, 2); // минимум M
       }
-      if (shoesCount >= 2 || heavyClothesCount >= 3 || totalQty >= 5) {
-        minIdx = Math.max(minIdx, 3); // минимум L (31×25×38 см)
+      if (shoesCount >= 2 || clothesCount >= 3 || totalQty >= 5) {
+        minIdx = Math.max(minIdx, 3); // минимум L
       }
 
       const weightIdx = boxes.findIndex(b => totalWeightG <= b.maxG);
@@ -1089,25 +1195,21 @@
         zone = getZoneByDistance(distanceKm, !!state.checkout.selectedCity.exclave);
       }
 
-      // Оценочная база стоимости заказа: минимум 5 000 ₽ (даже если вещь стоит дешевле)
+      // Минимальная база оценки: 5 000 ₽
       const valuationBase = Math.max(subtotal, rates.minValuationRub);
-
-      // Надбавка к стоимости доставки: минимум +10% (при оценке 5 000 ₽), плавно до +15% (от 15 000 ₽)
-      const valSpan = Math.max(1, rates.valuationStepTopRub - rates.minValuationRub);
+      const valSpan = Math.max(1, rates.maxMarkupSubtotalRub - rates.minValuationRub);
       const valProgress = Math.max(0, Math.min(1, (valuationBase - rates.minValuationRub) / valSpan));
       const deliveryMarkupPct = rates.minMarkupPct + valProgress * (rates.maxMarkupPct - rates.minMarkupPct);
       const deliveryMarkupMult = 1 + deliveryMarkupPct / 100;
-
-      // Страхование / оценочный сбор: 1% от базы оценки (минимум 50 ₽ при оценке 5 000 ₽)
       const insuranceFee = Math.round(valuationBase * rates.insuranceRate);
 
-      // Итоговый расчёт СДЭК (тариф * зона * надбавка 10–15% + страховка)
+      // СДЭК
       const rawCdekPvz = box.base * zone.mult;
       const cdekPvzCost = Math.round((rawCdekPvz * deliveryMarkupMult + insuranceFee) / 10) * 10;
       const cdekCourierCost = Math.round((cdekPvzCost + rates.cdekCourierSurcharge) / 10) * 10;
       const cdekCost = state.checkout.cdekType === 'courier' ? cdekCourierCost : cdekPvzCost;
 
-      // Итоговый расчёт Авито Доставки (тариф зоны + доплата за тяжёлый вес > 3 кг * надбавка 10–15% + оценочный сбор)
+      // Авито Доставка
       const weightBump = totalWeightG > 3000 ? Math.min(280, Math.round(((totalWeightG - 3000) / 1000) * 50)) : 0;
       const avitoMin = Math.round(((zone.avitoMin + weightBump) * deliveryMarkupMult + insuranceFee) / 10) * 10;
       const avitoMax = Math.round(((zone.avitoMax + weightBump) * deliveryMarkupMult + insuranceFee) / 10) * 10;
@@ -1152,10 +1254,26 @@
 
     /**
      * =========================================================
-     * 7. ЗАГРУЗКА КАТАЛОГА ИЗ GOOGLE ТАБЛИЦЫ (CSV)
+     * НАДЁЖНЫЙ RFC-СОВМЕСТИМЫЙ CSV-ПАРСЕР (поддержка , и ;, BOM, кавычек и переносов)
      * =========================================================
      */
-    function parseCSV(text) {
+    function detectCsvDelimiter(text) {
+      const firstLine = text.replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+      let commas = 0, semis = 0, inQuotes = false;
+      for (let i = 0; i < firstLine.length; i++) {
+        const c = firstLine[i];
+        if (c === '"') inQuotes = !inQuotes;
+        else if (!inQuotes) {
+          if (c === ',') commas++;
+          else if (c === ';') semis++;
+        }
+      }
+      return semis > commas ? ';' : ',';
+    }
+
+    function parseCSV(rawText) {
+      const text = String(rawText || '').replace(/^\uFEFF/, '');
+      const delimiter = detectCsvDelimiter(text);
       const rows = [];
       let row = [];
       let cur = '';
@@ -1177,7 +1295,7 @@
         } else {
           if (ch === '"') {
             inQuotes = true;
-          } else if (ch === ',') {
+          } else if (ch === delimiter) {
             row.push(cur);
             cur = '';
           } else if (ch === '\r' && next === '\n') {
@@ -1201,55 +1319,55 @@
         row.push(cur);
         rows.push(row);
       }
-      return rows;
+
+      return rows.filter(r => r.some(cell => String(cell || '').trim() !== ''));
     }
 
-    const SHEET_CACHE_KEY = 'howre_sheet_cache_v1';
-
-    function loadSheetCache(url) {
-      const cached = loadJSON(SHEET_CACHE_KEY, null);
+    function loadOfflineRealCache(url) {
+      const cached = loadJSON(REAL_CACHE_KEY, null);
       if (cached && cached.url === url && Array.isArray(cached.products) && cached.products.length > 0) {
         return cached.products.map(p => ({ ...p, sizes: parseSizes(p.size) }));
       }
       return null;
     }
 
-    function saveSheetCache(url, products) {
-      saveJSON(SHEET_CACHE_KEY, { url, products, savedAt: Date.now() });
+    function saveOfflineRealCache(url, list) {
+      saveJSON(REAL_CACHE_KEY, { url, products: list, savedAt: Date.now() });
     }
 
-    function autoSwitchInitialTab() {
-      if (state.hasInitialTabAutoSwitched) return;
-      const inStockCount = state.products.filter(p => p.status === 'in_stock').length;
-      const preorderCount = state.products.filter(p => p.status === 'preorder').length;
+    function autoSelectActiveTab() {
+      const inStockCount = products.filter(p => p.status === 'in_stock').length;
+      const preorderCount = products.filter(p => p.status === 'preorder').length;
       if (inStockCount === 0 && preorderCount > 0) {
         state.status = 'preorder';
+      } else {
+        state.status = 'in_stock';
       }
-      state.hasInitialTabAutoSwitched = true;
     }
 
-    async function fetchSheetProducts(isBackgroundRefresh = false) {
+    async function loadCatalogFromSheet() {
       const url = (CONFIG.SHEET_CSV_URL || '').trim();
-      if (!url) return;
-
-      if (!isBackgroundRefresh && state.products.length === 0) {
-        state.isLoadingSheet = true;
-        state.sheetError = null;
-        renderAll();
-      }
+      const minDelay = new Promise(resolve => setTimeout(resolve, CONFIG.PRELOADER_MIN_MS));
+      showPreloaderLoading();
 
       try {
         const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(url + sep + '_ts=' + Date.now());
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const [res] = await Promise.all([
+          fetch(`${url}${sep}_ts=${Date.now()}`, { cache: 'no-store' }),
+          minDelay
+        ]);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
         const csvText = await res.text();
         const rows = parseCSV(csvText);
-        if (rows.length < 2) throw new Error('Таблица пуста');
+        if (rows.length < 2) throw new Error('В таблице пока нет товаров');
 
-        const headers = rows[0].map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+        const headers = rows[0].map(h => String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase());
         const parsed = rows.slice(1).map((cols, idx) => {
           const obj = {};
-          headers.forEach((h, i) => { obj[h] = (cols[i] || '').trim(); });
+          headers.forEach((h, i) => {
+            if (h) obj[h] = (cols[i] || '').trim();
+          });
 
           const rawStatus = (obj.status || '').toLowerCase();
           const normalizedStatus = (rawStatus === 'preorder' || rawStatus.includes('заказ')) ? 'preorder' : 'in_stock';
@@ -1259,8 +1377,8 @@
           const sizeStr = obj.size || obj.sizes || 'One Size';
 
           return {
-            id: obj.id || ('sheet_' + idx),
-            title: obj.title || 'Без названия',
+            id: obj.id || `sheet_${idx + 1}`,
+            title: obj.title || obj.name || 'Без названия',
             brand: obj.brand || CONFIG.SHOP_NAME,
             category,
             status: normalizedStatus,
@@ -1275,27 +1393,34 @@
           };
         }).filter(p => p.price > 0);
 
-        state.products = parsed;
-        state.isLoadingSheet = false;
-        state.sheetError = null;
+        products = parsed;
         if (parsed.length > 0) {
-          saveSheetCache(url, parsed);
+          saveOfflineRealCache(url, parsed);
         }
-        autoSwitchInitialTab();
+
+        autoSelectActiveTab();
         renderAll();
+        hidePreloader();
       } catch (err) {
-        console.warn('Не удалось загрузить Google Таблицу:', err);
-        state.isLoadingSheet = false;
-        if (state.products.length === 0) {
-          state.sheetError = 'Не удалось загрузить каталог. Проверьте соединение и попробуйте снова.';
+        await minDelay;
+        console.warn('Ошибка загрузки Google Таблицы:', err);
+        const offlineBackup = loadOfflineRealCache(url);
+        if (offlineBackup) {
+          products = offlineBackup;
+          autoSelectActiveTab();
+          renderAll();
+          hidePreloader();
+          showToast('Офлайн-копия каталога');
+        } else {
+          products = [];
+          showPreloaderError('Не удалось загрузить каталог. Проверьте сеть и попробуйте ещё раз.');
         }
-        renderAll();
       }
     }
 
     /**
      * =========================================================
-     * 8. ТЕМА ОФОРМЛЕНИЯ (ТЁМНАЯ / СВЕТЛАЯ)
+     * ТЕМА ОФОРМЛЕНИЯ (ТЁМНАЯ / СВЕТЛАЯ)
      * =========================================================
      */
     function applyTheme(theme) {
@@ -1314,18 +1439,14 @@
       }
 
       try {
-        if (tg && typeof tg.setHeaderColor === 'function') {
-          tg.setHeaderColor(t === 'dark' ? '#0B0B0D' : '#F6F6F8');
-        }
-        if (tg && typeof tg.setBackgroundColor === 'function') {
-          tg.setBackgroundColor(t === 'dark' ? '#0B0B0D' : '#F6F6F8');
-        }
+        if (tg && typeof tg.setHeaderColor === 'function') tg.setHeaderColor(t === 'dark' ? '#0B0B0D' : '#F6F6F8');
+        if (tg && typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(t === 'dark' ? '#0B0B0D' : '#F6F6F8');
       } catch (e) {}
     }
 
     /**
      * =========================================================
-     * 9. ФИЛЬТРАЦИЯ И РЕНДЕР КАТАЛОГА
+     * ФИЛЬТРАЦИЯ И РЕНДЕР КАТАЛОГА
      * =========================================================
      */
     function getFilteredProducts() {
@@ -1333,7 +1454,7 @@
       const minP = state.filters.priceMin ? Number(state.filters.priceMin) : null;
       const maxP = state.filters.priceMax ? Number(state.filters.priceMax) : null;
 
-      let list = state.products.filter(p => {
+      let list = products.filter(p => {
         if (p.status !== state.status) return false;
         if (state.category !== 'Все' && p.category !== state.category) return false;
         if (q) {
@@ -1371,15 +1492,10 @@
     }
 
     function renderStatusTabs() {
-      if (state.isLoadingSheet) {
-        document.getElementById('count_in_stock').textContent = '...';
-        document.getElementById('count_preorder').textContent = '...';
-      } else {
-        const inStockCount = state.products.filter(p => p.status === 'in_stock').length;
-        const preorderCount = state.products.filter(p => p.status === 'preorder').length;
-        document.getElementById('count_in_stock').textContent = inStockCount;
-        document.getElementById('count_preorder').textContent = preorderCount;
-      }
+      const inStockCount = products.filter(p => p.status === 'in_stock').length;
+      const preorderCount = products.filter(p => p.status === 'preorder').length;
+      document.getElementById('count_in_stock').textContent = inStockCount;
+      document.getElementById('count_preorder').textContent = preorderCount;
 
       document.querySelectorAll('.status-tab').forEach(btn => {
         const active = btn.dataset.status === state.status;
@@ -1417,45 +1533,6 @@
       const empty = document.getElementById('emptyState');
       const sortObj = SORT_OPTIONS.find(s => s.id === state.filters.sort) || SORT_OPTIONS[0];
       document.getElementById('activeSortLabel').textContent = sortObj.label;
-
-      // Состояние загрузки (4 карточки-скелетона, без мелькания демо-товаров)
-      if (state.isLoadingSheet) {
-        empty.classList.add('hidden');
-        document.getElementById('resultsCount').textContent = 'Загрузка...';
-        grid.innerHTML = Array.from({ length: 4 }).map(() => `
-          <div class="surface-card rounded-[18px] overflow-hidden flex flex-col">
-            <div class="aspect-4-5 skeleton-box"></div>
-            <div class="p-2.5 space-y-2">
-              <div class="h-2.5 w-1/2 rounded skeleton-box"></div>
-              <div class="h-3.5 w-full rounded skeleton-box"></div>
-              <div class="h-3.5 w-2/3 rounded skeleton-box"></div>
-              <div class="h-4 w-1/2 rounded skeleton-box mt-1"></div>
-              <div class="h-8 w-full rounded-xl skeleton-box mt-1"></div>
-            </div>
-          </div>
-        `).join('');
-        return;
-      }
-
-      // Состояние ошибки загрузки таблицы (если нет кэша)
-      if (state.sheetError && state.products.length === 0) {
-        empty.classList.add('hidden');
-        document.getElementById('resultsCount').textContent = 'Ошибка';
-        grid.innerHTML = `
-          <div class="col-span-2 surface-card rounded-2xl p-6 text-center my-4 space-y-2.5">
-            <p class="text-[14px] font-bold text-main">Не удалось загрузить каталог</p>
-            <p class="text-[12px] text-sub">${escapeHTML(state.sheetError)}</p>
-            <button id="btnRetrySheet" class="btn-accent mt-2 px-5 py-2.5 rounded-full text-[12.5px] font-bold">
-              Повторить загрузку
-            </button>
-          </div>
-        `;
-        document.getElementById('btnRetrySheet').addEventListener('click', () => {
-          haptic('light');
-          fetchSheetProducts(false);
-        });
-        return;
-      }
 
       const items = getFilteredProducts();
       document.getElementById('resultsCount').textContent = pluralizeItems(items.length);
@@ -1527,13 +1604,10 @@
       grid.querySelectorAll('.add-cart-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const p = state.products.find(x => x.id === btn.dataset.addCart);
+          const p = products.find(x => x.id === btn.dataset.addCart);
           if (!p) return;
-          if (p.sizes.length > 1) {
-            openProductSheet(p.id);
-          } else {
-            addToCart(p.id, p.sizes[0]);
-          }
+          if (p.sizes.length > 1) openProductSheet(p.id);
+          else addToCart(p.id, p.sizes[0]);
         });
       });
     }
@@ -1547,7 +1621,7 @@
 
     /**
      * =========================================================
-     * 10. ИЗБРАННОЕ И КОРЗИНА (С УЧЁТОМ РАЗМЕРА)
+     * ИЗБРАННОЕ И КОРЗИНА (КЛЮЧ ${id}__${size})
      * =========================================================
      */
     function toggleFavorite(id) {
@@ -1563,7 +1637,7 @@
     }
 
     function addToCart(id, size) {
-      const product = state.products.find(p => p.id === id);
+      const product = products.find(p => p.id === id);
       if (!product) return;
       const chosenSize = size || product.sizes[0] || 'One Size';
       const cartKey = `${id}__${chosenSize}`;
@@ -1610,11 +1684,11 @@
 
     /**
      * =========================================================
-     * 11. КАРТОЧКА ТОВАРА (BOTTOM SHEET + ВЫБОР РАЗМЕРА + ЗАМЕРЫ)
+     * КАРТОЧКА ТОВАРА (BOTTOM SHEET + ВЫБОР РАЗМЕРА + ЗАМЕРЫ)
      * =========================================================
      */
     function openProductSheet(id) {
-      const p = state.products.find(item => item.id === id);
+      const p = products.find(item => item.id === id);
       if (!p) return;
       haptic('light');
       state.activeProductId = id;
@@ -1628,7 +1702,7 @@
     }
 
     function renderProductDetail(id) {
-      const p = state.products.find(item => item.id === id);
+      const p = products.find(item => item.id === id);
       if (!p) return;
 
       const selectedSize = p.sizes.includes(state.activeSelectedSize) ? state.activeSelectedSize : p.sizes[0];
@@ -1724,7 +1798,6 @@
 
           ${sizeBlockHTML}
 
-          <!-- Measurements & Weight -->
           <div class="surface-card rounded-2xl p-3.5 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold uppercase tracking-wider text-sub">Замеры (см)</span>
@@ -1734,7 +1807,6 @@
             <p class="text-[11.5px] text-sub pt-1 border-t border-[var(--border-subtle)]">⚖️ Вес с упаковкой: ~${weightWithBoxKg} кг</p>
           </div>
 
-          <!-- Delivery preview from Tula -->
           <div class="surface-card rounded-2xl p-3.5 space-y-1.5">
             <p class="text-[12px] font-bold text-main">🚚 Доставка из Тулы</p>
             <p class="text-[12px] text-sub leading-snug">${escapeHTML(statusText)}</p>
@@ -1772,7 +1844,7 @@
           openCartSheet();
         });
       } else {
-        const addLabel = p.sizes.length > 1 ? `В корзину · ${selectedSize}` : 'Добавить в корзину';
+        const addLabel = `В корзину · ${selectedSize}`;
         actionsWrap.innerHTML = `
           <a href="https://t.me/${CONFIG.SELLER_TG}?text=${tgQuestionText}" target="_blank" rel="noopener" class="btn-ghost px-4 py-3.5 rounded-2xl text-[13px] font-semibold shrink-0 flex items-center justify-center">
             Задать вопрос
@@ -1787,7 +1859,6 @@
       document.getElementById('detailCloseBtn').addEventListener('click', () => closeSheet('sheetProduct'));
       document.getElementById('detailFavBtn').addEventListener('click', () => toggleFavorite(p.id));
 
-      // Переключение размеров
       const sizeSelector = document.getElementById('detailSizeSelector');
       if (sizeSelector) {
         sizeSelector.querySelectorAll('[data-select-size]').forEach(btn => {
@@ -1799,7 +1870,6 @@
         });
       }
 
-      // Карусель (кнопки + свайп)
       if (images.length > 1) {
         document.getElementById('carouselPrev').addEventListener('click', () => {
           haptic('selection');
@@ -1832,13 +1902,13 @@
 
     /**
      * =========================================================
-     * 12. ИЗБРАННОЕ (BOTTOM SHEET)
+     * ИЗБРАННОЕ (BOTTOM SHEET)
      * =========================================================
      */
     function renderFavoritesSheet() {
       const wrap = document.getElementById('favoritesContent');
       const favProducts = state.favorites
-        .map(id => state.products.find(p => p.id === id))
+        .map(id => products.find(p => p.id === id))
         .filter(Boolean);
 
       if (favProducts.length === 0) {
@@ -1871,7 +1941,7 @@
       });
       wrap.querySelectorAll('[data-fav-add]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const p = state.products.find(x => x.id === btn.dataset.favAdd);
+          const p = products.find(x => x.id === btn.dataset.favAdd);
           if (!p) return;
           if (p.sizes.length > 1) {
             closeSheet('sheetFavorites');
@@ -1888,7 +1958,7 @@
 
     /**
      * =========================================================
-     * 13. КОРЗИНА И ОФОРМЛЕНИЕ ЗАКАЗА С РАСЧЁТОМ ДОСТАВКИ
+     * КОРЗИНА И ОФОРМЛЕНИЕ ЗАКАЗА С РАСЧЁТОМ ДОСТАВКИ
      * =========================================================
      */
     function openCartSheet() {
@@ -1919,7 +1989,6 @@
       const showFallbackZone = !isPickup && !state.checkout.selectedCity && state.checkout.cityQuery.trim().length > 0;
 
       wrap.innerHTML = `
-        <!-- 1. Список товаров -->
         <div class="space-y-2.5">
           ${calc.items.map(i => `
             <div class="surface-card rounded-2xl p-2.5 flex items-center gap-3">
@@ -1945,7 +2014,6 @@
           `).join('')}
         </div>
 
-        <!-- 2. Город получения и сводка по посылке -->
         <div class="surface-card rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <p class="text-[12px] font-bold uppercase tracking-wider text-main">📦 Доставка из Тулы</p>
@@ -1967,7 +2035,7 @@
 
           ${showFallbackZone ? `
             <div class="surface-elevated rounded-xl p-2.5 space-y-1.5">
-              <p class="text-[11px] text-sub">Город не найден в базе — выберите ваш регион для точного тарифа:</p>
+              <p class="text-[11px] text-sub">Город не найден в базе — выберите ваш округ для расчёта:</p>
               <select id="fallbackZoneSelect" class="field-input py-2 text-[12.5px]">
                 ${CONFIG.SHIPPING_RATES.zones.map(z => `<option value="${z.id}" ${Number(state.checkout.fallbackZoneId) === z.id ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
               </select>
@@ -1982,11 +2050,9 @@
           ` : ''}
         </div>
 
-        <!-- 3. Способ получения -->
         <div class="space-y-2">
           <p class="text-[12px] font-bold uppercase tracking-wider text-sub px-1">Способ доставки</p>
 
-          <!-- СДЭК -->
           <div data-method="cdek" class="delivery-card p-3 cursor-pointer ${method === 'cdek' ? 'active' : ''}">
             <div class="flex items-start justify-between gap-2">
               <div>
@@ -2008,18 +2074,16 @@
             ` : ''}
           </div>
 
-          <!-- Авито Доставка -->
           <div data-method="avito" class="delivery-card p-3 cursor-pointer ${method === 'avito' ? 'active' : ''}">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <p class="text-[13.5px] font-bold text-main">Авито Доставка</p>
-                <p class="text-[11.5px] text-sub mt-0.5">Сделка через объявление${calc.totalQty > 1 ? ' (1 лот)' : ''} · оценка от ${formatPrice(calc.valuationBase)} · ${escapeHTML(calc.zone.eta)}</p>
+                <p class="text-[11.5px] text-sub mt-0.5">Сделка через объявление${calc.totalQty > 1 ? ' (объединим в 1 объявление)' : ''} · оценка от ${formatPrice(calc.valuationBase)} · ${escapeHTML(calc.zone.eta)}</p>
               </div>
               <span class="text-[13.5px] font-extrabold text-main shrink-0">${calc.avitoMin}–${calc.avitoMax} ₽</span>
             </div>
           </div>
 
-          <!-- Самовывоз -->
           <div data-method="pickup" class="delivery-card p-3 cursor-pointer ${method === 'pickup' ? 'active' : ''}">
             <div class="flex items-start justify-between gap-2">
               <div>
@@ -2031,7 +2095,6 @@
           </div>
         </div>
 
-        <!-- 4. Контакты покупателя -->
         <div class="surface-card rounded-2xl p-3.5 space-y-2.5">
           <p class="text-[12px] font-bold uppercase tracking-wider text-sub">Ваши контакты</p>
           <input id="chkName" type="text" class="field-input py-2.5 text-[13.5px]" placeholder="Имя *" value="${escapeHTML(state.checkout.buyerName)}" />
@@ -2041,7 +2104,6 @@
           <p id="checkoutError" class="hidden text-[12px] font-semibold text-rose-500"></p>
         </div>
 
-        <!-- 5. Итог и кнопка оформления -->
         <div class="surface-elevated rounded-2xl p-3.5 space-y-1.5 text-[13px]">
           <div class="flex justify-between text-sub">
             <span>Товары (${calc.totalQty} шт.)</span>
@@ -2064,7 +2126,6 @@
         </button>
       `;
 
-      // События корзины (кол-во / удаление)
       wrap.querySelectorAll('[data-qty-dec]').forEach(btn => {
         btn.addEventListener('click', () => updateCartQty(btn.dataset.qtyDec, -1, true));
       });
@@ -2075,7 +2136,6 @@
         btn.addEventListener('click', () => removeFromCart(btn.dataset.cartRemove));
       });
 
-      // Быстрые города
       wrap.querySelectorAll('[data-quick-city]').forEach(btn => {
         btn.addEventListener('click', () => {
           haptic('selection');
@@ -2088,24 +2148,17 @@
         });
       });
 
-      // Поиск города с автодополнением
       const cityInput = document.getElementById('citySearchInput');
       const suggBox = document.getElementById('citySuggestions');
 
       function showCitySuggestions(query) {
         const q = query.trim().toLowerCase();
-        if (!q) {
-          suggBox.classList.add('hidden');
-          return;
-        }
+        if (!q) { suggBox.classList.add('hidden'); return; }
         const matches = RUSSIAN_CITIES.filter(c =>
           c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q)
         ).slice(0, 7);
 
-        if (matches.length === 0) {
-          suggBox.classList.add('hidden');
-          return;
-        }
+        if (matches.length === 0) { suggBox.classList.add('hidden'); return; }
 
         suggBox.innerHTML = matches.map(c => `
           <button type="button" data-pick-city="${escapeHTML(c.name)}" class="w-full text-left px-3.5 py-2.5 hover:bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] last:border-b-0 flex items-center justify-between">
@@ -2139,9 +2192,7 @@
       cityInput.addEventListener('blur', () => {
         setTimeout(() => {
           suggBox.classList.add('hidden');
-          if (!state.checkout.selectedCity && state.checkout.cityQuery.trim()) {
-            renderCartSheet();
-          }
+          if (!state.checkout.selectedCity && state.checkout.cityQuery.trim()) renderCartSheet();
         }, 180);
       });
 
@@ -2153,7 +2204,6 @@
         });
       }
 
-      // Способы доставки
       wrap.querySelectorAll('[data-method]').forEach(card => {
         card.addEventListener('click', (e) => {
           if (e.target.closest('[data-cdek-type]')) return;
@@ -2172,13 +2222,11 @@
         });
       });
 
-      // Синхронизация полей контактов
       document.getElementById('chkName').addEventListener('input', e => { state.checkout.buyerName = e.target.value; });
       document.getElementById('chkTg').addEventListener('input', e => { state.checkout.buyerTg = e.target.value; });
       document.getElementById('chkPhone').addEventListener('input', e => { state.checkout.phone = e.target.value; });
       document.getElementById('chkComment').addEventListener('input', e => { state.checkout.comment = e.target.value; });
 
-      // Оформление заявки
       document.getElementById('btnSubmitOrder').addEventListener('click', submitOrder);
     }
 
@@ -2236,7 +2284,6 @@
 
       const orderText = lines.join('\n');
 
-      // Отправка данных в Telegram Bot, если открыто внутри WebApp
       try {
         if (tg && typeof tg.sendData === 'function') {
           tg.sendData(JSON.stringify({
@@ -2264,13 +2311,13 @@
           <div class="text-center space-y-1.5">
             <div class="w-12 h-12 mx-auto rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-[22px] font-bold">✓</div>
             <h3 class="text-[17px] font-extrabold text-main">Заявка сформирована</h3>
-            <p class="text-[12.5px] text-sub">Текст заказа уже скопирован. Нажмите кнопку ниже, чтобы отправить его менеджеру в Telegram.</p>
+            <p class="text-[12.5px] text-sub">Текст заказа скопирован. Нажмите кнопку ниже, чтобы отправить его менеджеру в Telegram.</p>
           </div>
 
           <pre class="surface-card rounded-2xl p-3.5 text-[11.5px] leading-relaxed text-sub whitespace-pre-wrap break-words font-sans max-h-56 overflow-y-auto">${escapeHTML(orderText)}</pre>
 
           <div class="space-y-2">
-            <a id="btnOpenSellerTg" href="${tgUrl}" target="_blank" rel="noopener" class="btn-accent w-full py-3.5 rounded-2xl text-[14px] font-extrabold flex items-center justify-center">
+            <a href="${tgUrl}" target="_blank" rel="noopener" class="btn-accent w-full py-3.5 rounded-2xl text-[14px] font-extrabold flex items-center justify-center">
               Отправить заявку в Telegram
             </a>
             <button id="btnCopyOrderAgain" class="btn-ghost w-full py-3 rounded-2xl text-[13px] font-semibold">
@@ -2301,12 +2348,12 @@
 
     /**
      * =========================================================
-     * 14. ФИЛЬТРЫ И УПРАВЛЕНИЕ МОДАЛКАМИ
+     * ФИЛЬТРЫ И УПРАВЛЕНИЕ МОДАЛКАМИ
      * =========================================================
      */
     function getAllUniqueSizes() {
       const set = new Set();
-      state.products.forEach(p => p.sizes.forEach(sz => set.add(sz)));
+      products.forEach(p => p.sizes.forEach(sz => set.add(sz)));
       const order = ['One Size', 'OS', 'XS', 'S', 'M', 'L', 'XL', '2XL'];
       return [...set].sort((a, b) => {
         const ia = order.indexOf(a), ib = order.indexOf(b);
@@ -2388,7 +2435,7 @@
 
     /**
      * =========================================================
-     * 15. ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
+     * ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
      * =========================================================
      */
     function init() {
@@ -2402,14 +2449,18 @@
       document.getElementById('shopNameEl').textContent = CONFIG.SHOP_NAME;
       document.title = CONFIG.SHOP_NAME;
 
-      const savedTheme = loadJSON('howre_theme', 'dark');
-      applyTheme(savedTheme);
+      const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(currentTheme);
 
-      // Кнопки шапки
+      document.getElementById('btnPreloaderRetry').addEventListener('click', () => {
+        haptic('light');
+        loadCatalogFromSheet();
+      });
+
       document.getElementById('btnThemeToggle').addEventListener('click', () => {
         haptic('light');
-        const current = document.documentElement.getAttribute('data-theme');
-        applyTheme(current === 'dark' ? 'light' : 'dark');
+        const cur = document.documentElement.getAttribute('data-theme');
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
       });
 
       document.getElementById('btnFavorites').addEventListener('click', () => {
@@ -2420,7 +2471,6 @@
 
       document.getElementById('btnCart').addEventListener('click', openCartSheet);
 
-      // Вкладки статусов
       document.querySelectorAll('.status-tab').forEach(btn => {
         btn.addEventListener('click', () => {
           haptic('selection');
@@ -2430,7 +2480,6 @@
         });
       });
 
-      // Поиск
       const searchInput = document.getElementById('searchInput');
       const clearSearchBtn = document.getElementById('btnClearSearch');
       searchInput.addEventListener('input', (e) => {
@@ -2445,7 +2494,6 @@
         renderGrid();
       });
 
-      // Фильтры
       document.getElementById('btnOpenFilters').addEventListener('click', () => {
         haptic('light');
         renderFilterSheet();
@@ -2474,7 +2522,6 @@
         resetAllFilters();
       });
 
-      // Закрытие всех штор (кнопка + клик по фону)
       document.querySelectorAll('.close-sheet').forEach(btn => {
         btn.addEventListener('click', () => closeSheet(btn.dataset.close));
       });
@@ -2484,25 +2531,20 @@
         });
       });
 
+      // Запуск загрузки каталога
       const sheetUrl = (CONFIG.SHEET_CSV_URL || '').trim();
       if (sheetUrl) {
-        const cached = loadSheetCache(sheetUrl);
-        if (cached) {
-          state.products = cached;
-          state.isLoadingSheet = false;
-          autoSwitchInitialTab();
-          renderAll();
-          fetchSheetProducts(true);
-        } else {
-          state.products = [];
-          state.isLoadingSheet = true;
-          renderAll();
-          fetchSheetProducts(false);
-        }
+        // Режим реальной таблицы: прелоадер работает минимум PRELOADER_MIN_MS, демо-товары НЕ загружаются никогда
+        loadCatalogFromSheet();
       } else {
-        state.products = [...DEMO_PRODUCTS];
-        state.isLoadingSheet = false;
-        renderAll();
+        // Режим предпросмотра шаблона (до вставки ссылки): прелоадер работает ровно PRELOADER_MIN_MS
+        setTimeout(() => {
+          products = [...DEMO_PRODUCTS];
+          document.getElementById('previewModeBanner').classList.remove('hidden');
+          autoSelectActiveTab();
+          renderAll();
+          hidePreloader();
+        }, CONFIG.PRELOADER_MIN_MS);
       }
     }
 
