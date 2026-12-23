@@ -241,6 +241,16 @@
       border-color: var(--text-primary);
       background-color: var(--bg-elevated);
     }
+
+    /* Skeleton Loader Animation */
+    @keyframes skeletonPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+    }
+    .skeleton-box {
+      background-color: var(--bg-elevated);
+      animation: skeletonPulse 1.35s ease-in-out infinite;
+    }
   </style>
 </head>
 <body>
@@ -488,7 +498,7 @@
       ORIGIN_CITY: 'Тула',
       ORIGIN_COORDS: { lat: 54.1931, lon: 37.6173 },
       SELLER_TG: 'kurkumeee',              // Telegram @username продавца без @
-      SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSdjmtPzpY3u0tnEVNWlyDWw6m8HIEYOsOARhtWddMzlILeA9WujKAIx32dHiDHePAsyLy3cq-YVyYw/pub?gid=0&single=true&output=csv',                   // Ссылка на опубликованный CSV из Google Таблиц
+      SHEET_CSV_URL: '',                   // Ссылка на опубликованный CSV из Google Таблиц
       CDEK_API_PROXY_URL: '',              // Опционально: URL вашего Cloudflare Worker / прокси для API СДЭК v2
 
       DEFAULT_WEIGHT_BY_CATEGORY: {
@@ -960,7 +970,10 @@
     }
 
     const state = {
-      products: [...DEMO_PRODUCTS],
+      products: [],
+      isLoadingSheet: false,
+      sheetError: null,
+      hasInitialTabAutoSwitched: false,
       status: 'in_stock',
       category: 'Все',
       search: '',
@@ -1191,15 +1204,47 @@
       return rows;
     }
 
-    async function fetchSheetProducts() {
-      if (!CONFIG.SHEET_CSV_URL || !CONFIG.SHEET_CSV_URL.trim()) return;
+    const SHEET_CACHE_KEY = 'howre_sheet_cache_v1';
+
+    function loadSheetCache(url) {
+      const cached = loadJSON(SHEET_CACHE_KEY, null);
+      if (cached && cached.url === url && Array.isArray(cached.products) && cached.products.length > 0) {
+        return cached.products.map(p => ({ ...p, sizes: parseSizes(p.size) }));
+      }
+      return null;
+    }
+
+    function saveSheetCache(url, products) {
+      saveJSON(SHEET_CACHE_KEY, { url, products, savedAt: Date.now() });
+    }
+
+    function autoSwitchInitialTab() {
+      if (state.hasInitialTabAutoSwitched) return;
+      const inStockCount = state.products.filter(p => p.status === 'in_stock').length;
+      const preorderCount = state.products.filter(p => p.status === 'preorder').length;
+      if (inStockCount === 0 && preorderCount > 0) {
+        state.status = 'preorder';
+      }
+      state.hasInitialTabAutoSwitched = true;
+    }
+
+    async function fetchSheetProducts(isBackgroundRefresh = false) {
+      const url = (CONFIG.SHEET_CSV_URL || '').trim();
+      if (!url) return;
+
+      if (!isBackgroundRefresh && state.products.length === 0) {
+        state.isLoadingSheet = true;
+        state.sheetError = null;
+        renderAll();
+      }
+
       try {
-        const sep = CONFIG.SHEET_CSV_URL.includes('?') ? '&' : '?';
-        const res = await fetch(CONFIG.SHEET_CSV_URL + sep + '_ts=' + Date.now());
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(url + sep + '_ts=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const csvText = await res.text();
         const rows = parseCSV(csvText);
-        if (rows.length < 2) return;
+        if (rows.length < 2) throw new Error('Таблица пуста');
 
         const headers = rows[0].map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
         const parsed = rows.slice(1).map((cols, idx) => {
@@ -1230,12 +1275,21 @@
           };
         }).filter(p => p.price > 0);
 
+        state.products = parsed;
+        state.isLoadingSheet = false;
+        state.sheetError = null;
         if (parsed.length > 0) {
-          state.products = parsed;
-          renderAll();
+          saveSheetCache(url, parsed);
         }
+        autoSwitchInitialTab();
+        renderAll();
       } catch (err) {
-        console.warn('Не удалось загрузить Google Таблицу, используется демо-каталог:', err);
+        console.warn('Не удалось загрузить Google Таблицу:', err);
+        state.isLoadingSheet = false;
+        if (state.products.length === 0) {
+          state.sheetError = 'Не удалось загрузить каталог. Проверьте соединение и попробуйте снова.';
+        }
+        renderAll();
       }
     }
 
@@ -1317,10 +1371,15 @@
     }
 
     function renderStatusTabs() {
-      const inStockCount = state.products.filter(p => p.status === 'in_stock').length;
-      const preorderCount = state.products.filter(p => p.status === 'preorder').length;
-      document.getElementById('count_in_stock').textContent = inStockCount;
-      document.getElementById('count_preorder').textContent = preorderCount;
+      if (state.isLoadingSheet) {
+        document.getElementById('count_in_stock').textContent = '...';
+        document.getElementById('count_preorder').textContent = '...';
+      } else {
+        const inStockCount = state.products.filter(p => p.status === 'in_stock').length;
+        const preorderCount = state.products.filter(p => p.status === 'preorder').length;
+        document.getElementById('count_in_stock').textContent = inStockCount;
+        document.getElementById('count_preorder').textContent = preorderCount;
+      }
 
       document.querySelectorAll('.status-tab').forEach(btn => {
         const active = btn.dataset.status === state.status;
@@ -1354,13 +1413,52 @@
     }
 
     function renderGrid() {
-      const items = getFilteredProducts();
       const grid = document.getElementById('productGrid');
       const empty = document.getElementById('emptyState');
-
-      document.getElementById('resultsCount').textContent = pluralizeItems(items.length);
       const sortObj = SORT_OPTIONS.find(s => s.id === state.filters.sort) || SORT_OPTIONS[0];
       document.getElementById('activeSortLabel').textContent = sortObj.label;
+
+      // Состояние загрузки (4 карточки-скелетона, без мелькания демо-товаров)
+      if (state.isLoadingSheet) {
+        empty.classList.add('hidden');
+        document.getElementById('resultsCount').textContent = 'Загрузка...';
+        grid.innerHTML = Array.from({ length: 4 }).map(() => `
+          <div class="surface-card rounded-[18px] overflow-hidden flex flex-col">
+            <div class="aspect-4-5 skeleton-box"></div>
+            <div class="p-2.5 space-y-2">
+              <div class="h-2.5 w-1/2 rounded skeleton-box"></div>
+              <div class="h-3.5 w-full rounded skeleton-box"></div>
+              <div class="h-3.5 w-2/3 rounded skeleton-box"></div>
+              <div class="h-4 w-1/2 rounded skeleton-box mt-1"></div>
+              <div class="h-8 w-full rounded-xl skeleton-box mt-1"></div>
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      // Состояние ошибки загрузки таблицы (если нет кэша)
+      if (state.sheetError && state.products.length === 0) {
+        empty.classList.add('hidden');
+        document.getElementById('resultsCount').textContent = 'Ошибка';
+        grid.innerHTML = `
+          <div class="col-span-2 surface-card rounded-2xl p-6 text-center my-4 space-y-2.5">
+            <p class="text-[14px] font-bold text-main">Не удалось загрузить каталог</p>
+            <p class="text-[12px] text-sub">${escapeHTML(state.sheetError)}</p>
+            <button id="btnRetrySheet" class="btn-accent mt-2 px-5 py-2.5 rounded-full text-[12.5px] font-bold">
+              Повторить загрузку
+            </button>
+          </div>
+        `;
+        document.getElementById('btnRetrySheet').addEventListener('click', () => {
+          haptic('light');
+          fetchSheetProducts(false);
+        });
+        return;
+      }
+
+      const items = getFilteredProducts();
+      document.getElementById('resultsCount').textContent = pluralizeItems(items.length);
 
       if (items.length === 0) {
         grid.innerHTML = '';
@@ -2386,8 +2484,26 @@
         });
       });
 
-      renderAll();
-      fetchSheetProducts();
+      const sheetUrl = (CONFIG.SHEET_CSV_URL || '').trim();
+      if (sheetUrl) {
+        const cached = loadSheetCache(sheetUrl);
+        if (cached) {
+          state.products = cached;
+          state.isLoadingSheet = false;
+          autoSwitchInitialTab();
+          renderAll();
+          fetchSheetProducts(true);
+        } else {
+          state.products = [];
+          state.isLoadingSheet = true;
+          renderAll();
+          fetchSheetProducts(false);
+        }
+      } else {
+        state.products = [...DEMO_PRODUCTS];
+        state.isLoadingSheet = false;
+        renderAll();
+      }
     }
 
     window.addEventListener('DOMContentLoaded', init);
